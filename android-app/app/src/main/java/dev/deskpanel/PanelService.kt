@@ -139,8 +139,10 @@ class PanelService : Service() {
                     "state" -> {
                         j.optJSONObject("usage")?.let { PanelRepo.usage.value = parseUsage(it) }
                         handleMedia(j.optJSONObject("media"))
+                        PanelRepo.discord.value = parseDiscord(j.optJSONObject("discord"))
                         PanelRepo.host.value = j.optString("host")
                     }
+                    "discord" -> PanelRepo.discord.value = parseDiscord(j.optJSONObject("discord"))
                     "usage" -> j.optJSONObject("usage")?.let { PanelRepo.usage.value = parseUsage(it) }
                     "media" -> handleMedia(j.optJSONObject("media"))
                     "bye" -> { webSocket.close(1000, null); onLost("PC apagándose", soon = true) }

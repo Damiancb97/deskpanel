@@ -236,10 +236,23 @@ private fun MediaCard(modifier: Modifier) {
 
 @Composable
 private fun DiscordCard(modifier: Modifier) {
+    val d by PanelRepo.discord.collectAsStateWithLifecycle()
     CardBox(modifier) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BigToggle("Silenciar", Icons.Filled.MicOff, Modifier.weight(1f)) { PanelRepo.command("discord-mute") }
-            BigToggle("Ensordecer", Icons.Filled.HeadsetOff, Modifier.weight(1f)) { PanelRepo.command("discord-deafen") }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // RPC status line only when something needs attention (not connected / authorize).
+            val s = d
+            if (s != null && !s.connected) {
+                Text(s.error ?: "Conectando con Discord…", color = Warn, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val muted = s?.mute == true || s?.deaf == true
+                BigToggle(if (muted) "Silenciado" else "Silenciar", Icons.Filled.MicOff, Modifier.weight(1f), active = muted) {
+                    PanelRepo.command("discord-mute")
+                }
+                BigToggle(if (s?.deaf == true) "Ensordecido" else "Ensordecer", Icons.Filled.HeadsetOff, Modifier.weight(1f), active = s?.deaf == true) {
+                    PanelRepo.command("discord-deafen")
+                }
+            }
         }
     }
 }
@@ -255,9 +268,9 @@ private fun RoundButton(icon: ImageVector, big: Boolean = false, onClick: () -> 
 }
 
 @Composable
-private fun BigToggle(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+private fun BigToggle(label: String, icon: ImageVector, modifier: Modifier, active: Boolean = false, onClick: () -> Unit) {
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Track).combinedClickableCompat(onClick),
+        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(if (active) Bad else Track).combinedClickableCompat(onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

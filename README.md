@@ -23,7 +23,8 @@ En el primer arranque se crea `pc-agent/config.json`:
 | Clave | Qué hace |
 |---|---|
 | `port` / `token` | Puerto y contraseña que pide la app |
-| `discord.mute` / `discord.deafen` | Atajos que pulsa el agente. **Pon los mismos en Discord → Ajustes → Atajos de teclado** (Activar/desactivar silencio y ensordecer) |
+| `discord.clientId` / `discord.clientSecret` | Tu aplicación de Discord para controlar silencio/ensordecer por RPC y ver el estado real (ver abajo) |
+| `discord.mute` / `discord.deafen` | Solo si no hay aplicación de Discord: atajos que pulsa el agente. Pon los mismos en Discord → Ajustes → Atajos de teclado |
 | `claude.useOAuthUsage` | `true` (por defecto) = pide a Anthropic el % real de tu plan y la hora de reinicio con el login de Claude Code (endpoint no documentado). Si la sesión ha caducado, el agente la renueva y la guarda en `~/.claude/.credentials.json`, igual que Claude Code. Con `false` se muestran los tokens contados en los logs locales |
 | `claude.fiveHourTokenBudget` / `weeklyTokenBudget` | Opcional: tokens de referencia para dibujar una barra con la estimación local |
 
@@ -32,6 +33,15 @@ Arranque automático y regla de firewall (en PowerShell como administrador):
 ```powershell
 .\pc-agent\install-autostart.ps1
 ```
+
+### Discord
+
+1. En https://discord.com/developers/applications crea una aplicación (p. ej. `DeskPanel`).
+2. En **OAuth2** copia el **Client ID**, genera el **Client Secret** y añade el redirect `http://localhost`.
+3. Ponlos en `discord.clientId` y `discord.clientSecret` de `config.json` y reinicia el agente.
+4. Discord muestra una ventana para autorizar la aplicación. El permiso se guarda en `pc-agent/discord-token.json` (fuera de git) y se renueva solo.
+
+Los botones del móvil se ponen en rojo cuando estás silenciado o ensordecido, también si lo cambias desde el PC.
 
 ### De dónde salen los datos
 - **Claude**: % real de las ventanas de 5 h y semanal desde el servicio de uso de Anthropic, con el login de Claude Code (si `useOAuthUsage` está desactivado, tokens contados en `~/.claude/projects/**/*.jsonl`).

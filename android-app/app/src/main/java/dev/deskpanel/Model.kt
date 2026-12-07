@@ -19,6 +19,13 @@ data class ToolUsage(
 
 data class Usage(val claude: ToolUsage, val codex: ToolUsage, val antigravity: ToolUsage, val updatedAt: Long)
 
+/** Discord voice state; null in PanelRepo means the PC uses keyboard shortcuts (no state). */
+data class DiscordState(val connected: Boolean, val mute: Boolean, val deaf: Boolean, val error: String?)
+
+fun parseDiscord(o: JSONObject?): DiscordState? = o?.let {
+    DiscordState(it.optBoolean("connected"), it.optBoolean("mute"), it.optBoolean("deaf"), it.optStr("error"))
+}
+
 data class Media(
     val app: String?,
     val title: String,

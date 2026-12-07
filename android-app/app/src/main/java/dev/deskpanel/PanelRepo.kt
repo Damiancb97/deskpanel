@@ -12,6 +12,7 @@ object PanelRepo {
     val usage = MutableStateFlow<Usage?>(null)
     val media = MutableStateFlow<Media?>(null)
     val art = MutableStateFlow<Bitmap?>(null)
+    val discord = MutableStateFlow<DiscordState?>(null)
     val host = MutableStateFlow<String?>(null)
     val lastError = MutableStateFlow<String?>(null)
 

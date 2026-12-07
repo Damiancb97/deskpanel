@@ -19,7 +19,10 @@ const defaults = () => ({
     weeklyTokenBudget: 0,
   },
   discord: {
-    // Set the same shortcuts in Discord > Settings > Keybinds (Toggle Mute / Toggle Deafen).
+    // Preferred: your own Discord app (discord.com/developers) -> real mute/deafen state via RPC.
+    clientId: '',
+    clientSecret: '',
+    // Fallback when clientId is empty: set these shortcuts in Discord > Settings > Keybinds.
     mute: 'ctrl+shift+f9',
     deafen: 'ctrl+shift+f10',
   },

@@ -7,6 +7,7 @@ import { collectClaude } from './collectors/claude.js';
 import { collectCodex, stopCodex } from './collectors/codex.js';
 import { collectAntigravity } from './collectors/antigravity.js';
 import { WinHelper } from './winhelper.js';
+import { DiscordRpc } from './discord.js';
 
 const cfg = loadConfig();
 const once = process.argv.includes('--once');
@@ -31,8 +32,19 @@ if (once) {
 }
 
 const helper = new WinHelper();
-const state = { type: 'state', host: os.hostname(), usage: null, media: null };
+const state = { type: 'state', host: os.hostname(), usage: null, media: null, discord: null };
 let lastArtKey = null;
+
+// Discord: RPC (real state) when a Discord app is configured, otherwise global shortcuts.
+const discord = cfg.discord.clientId && cfg.discord.clientSecret
+  ? new DiscordRpc({ clientId: cfg.discord.clientId, clientSecret: cfg.discord.clientSecret })
+  : null;
+if (discord) {
+  discord.on('state', (s) => {
+    state.discord = s;
+    broadcast({ type: 'discord', discord: s });
+  });
+}
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -62,6 +74,15 @@ wss.on('connection', (ws, req) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
     if (msg.type !== 'cmd') return;
+    if (discord && (msg.cmd === 'discord-mute' || msg.cmd === 'discord-deafen')) {
+      try {
+        await discord.toggle(msg.cmd === 'discord-deafen' ? 'deafen' : 'mute');
+        ws.send(JSON.stringify({ type: 'ack', cmd: msg.cmd, ok: true }));
+      } catch (e) {
+        ws.send(JSON.stringify({ type: 'ack', cmd: msg.cmd, ok: false, error: e.message }));
+      }
+      return;
+    }
     const map = {
       playpause: 'playpause',
       next: 'next',
