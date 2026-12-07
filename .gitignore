@@ -1,0 +1,8 @@
+node_modules/
+pc-agent/config.json
+pc-agent/run-hidden.vbs
+.gradle/
+build/
+local.properties
+.idea/
+*.iml

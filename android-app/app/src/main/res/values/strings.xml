@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">DeskPanel</string>
+    <string name="admin_description">Permite apagar la pantalla cuando el PC se apaga.</string>
+</resources>

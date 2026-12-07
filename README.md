@@ -1,0 +1,60 @@
+# DeskPanel
+
+Usa un móvil Android viejo como panel junto al PC: consumo de **Claude Code**, **Codex** y **Antigravity**, control del reproductor (Spotify u otro) y botones de **Discord** (silenciar/ensordecer). La pantalla del móvil se apaga sola al apagar el PC y se enciende cuando vuelve.
+
+```
+pc-agent/     Agente Node.js para Windows (lee los datos y sirve un WebSocket en la red local)
+android-app/  App Android (Kotlin + Jetpack Compose)
+```
+
+## 1. PC
+
+Necesita Node.js 22.15 o superior.
+
+```powershell
+cd pc-agent
+npm install
+npm run once     # prueba: imprime los datos que recoge
+npm start        # arranca el agente (muestra IP y token)
+```
+
+En el primer arranque se crea `pc-agent/config.json`:
+
+| Clave | Qué hace |
+|---|---|
+| `port` / `token` | Puerto y contraseña que pide la app |
+| `discord.mute` / `discord.deafen` | Atajos que pulsa el agente. **Pon los mismos en Discord → Ajustes → Atajos de teclado** (Activar/desactivar silencio y ensordecer) |
+| `claude.useOAuthUsage` | `true` = pide a Anthropic el % real de tu plan con el login de Claude Code (endpoint no documentado). Si está en `false`, se muestran los tokens contados en los logs locales |
+| `claude.fiveHourTokenBudget` / `weeklyTokenBudget` | Opcional: tokens de referencia para dibujar una barra con la estimación local |
+
+Arranque automático y regla de firewall (en PowerShell como administrador):
+
+```powershell
+.\pc-agent\install-autostart.ps1
+```
+
+### De dónde salen los datos
+- **Claude**: `~/.claude/projects/**/*.jsonl` (tokens de la ventana de 5 h y de los últimos 7 días).
+- **Codex**: último `rate_limits` en `~/.codex/sessions` (porcentaje real de las ventanas de 5 h y semanal).
+- **Antigravity**: su servidor local (`GetUserStatus`). Solo funciona con Antigravity abierto.
+- **Reproductor**: controles multimedia de Windows. Si Spotify está abierto se usa ese; si no, la sesión activa.
+
+## 2. Móvil
+
+1. Instala Android Studio, abre `android-app/` y deja que sincronice Gradle.
+2. En el móvil activa *Opciones de desarrollador → Depuración inalámbrica* y vincúlalo desde Android Studio (*Pair devices using Wi-Fi*).
+3. Ejecuta la app. En la pantalla de configuración pon la IP, el puerto y el token, y activa los tres permisos:
+   - **Administrador del dispositivo**: apagar la pantalla.
+   - **Mostrar sobre otras apps**: volver a encender la pantalla y traer el panel delante.
+   - **Sin optimización de batería**.
+4. Ajustes del móvil recomendados:
+   - *Batería → Protección de batería* (límite al 85 %), porque va a estar siempre enchufado.
+   - *Pantalla de bloqueo → Tipo de bloqueo: Deslizar o Ninguno*, para que el panel aparezca sin desbloquear.
+   - Tiempo de espera de pantalla: el que quieras. La app mantiene la pantalla encendida mientras el PC esté conectado.
+
+Para volver a la configuración, mantén pulsado el reloj.
+
+## Cómo funciona el standby
+- Mientras el WebSocket está conectado, la app mantiene la pantalla encendida.
+- Si el PC desaparece (apagado o suspendido), la app lo detecta con un ping cada 10 s y apaga la pantalla pasado el tiempo configurado (30 s por defecto, 5 s si el agente se cierra con un aviso).
+- La app sigue intentando reconectar. Mientras el móvil carga, Android no lo pone en modo Doze. Cuando el PC vuelve, enciende la pantalla y muestra el panel.

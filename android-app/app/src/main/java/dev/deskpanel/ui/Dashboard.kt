@@ -1,0 +1,246 @@
+package dev.deskpanel.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HeadsetOff
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.deskpanel.Conn
+import dev.deskpanel.PanelRepo
+import dev.deskpanel.ToolUsage
+import dev.deskpanel.Window
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.random.Random
+
+private val Bg = Color(0xFF000000)
+private val Card = Color(0xFF111114)
+private val Text1 = Color(0xFFEDEDED)
+private val Text2 = Color(0xFF8A8A93)
+private val Track = Color(0xFF26262C)
+private val Ok = Color(0xFF4ADE80)
+private val Warn = Color(0xFFF59E0B)
+private val Bad = Color(0xFFEF4444)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Dashboard(onOpenSettings: () -> Unit) {
+    val conn by PanelRepo.conn.collectAsStateWithLifecycle()
+    val usage by PanelRepo.usage.collectAsStateWithLifecycle()
+    val error by PanelRepo.lastError.collectAsStateWithLifecycle()
+
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    // Anti burn-in: shift everything by a few pixels every 3 minutes.
+    var shift by remember { mutableStateOf(0 to 0) }
+    LaunchedEffect(Unit) {
+        var n = 0
+        while (true) {
+            delay(1000); now = System.currentTimeMillis()
+            if (++n % 180 == 0) shift = Random.nextInt(-6, 7) to Random.nextInt(-6, 7)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Bg)) {
+        Column(
+            Modifier.fillMaxSize().offset(shift.first.dp, shift.second.dp).padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Header: clock + connection. Long-press to open settings.
+            Row(
+                Modifier.fillMaxWidth().combinedClickable(onClick = {}, onLongClick = onOpenSettings),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Text1, fontSize = 28.sp, fontWeight = FontWeight.Light)
+                Spacer(Modifier.weight(1f))
+                val (dot, label) = when (conn) {
+                    Conn.CONNECTED -> Ok to "PC conectado"
+                    Conn.CONNECTING -> Warn to "Conectando…"
+                    Conn.DISCONNECTED -> Bad to (error ?: "PC desconectado")
+                }
+                Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+                Spacer(Modifier.width(8.dp))
+                Text(label, color = Text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(1.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val u = usage
+                    ToolCard("Claude", u?.claude, now, Modifier.weight(1f))
+                    ToolCard("Codex", u?.codex, now, Modifier.weight(1f))
+                    ToolCard("Antigravity", u?.antigravity, now, Modifier.weight(1f))
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    MediaCard(Modifier.weight(1.6f))
+                    DiscordCard(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardBox(modifier: Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(16.dp)) { content() }
+}
+
+@Composable
+private fun ToolCard(name: String, t: ToolUsage?, now: Long, modifier: Modifier) {
+    CardBox(modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, color = Text1, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                t?.plan?.let { Text("  ${it.uppercase()}", color = Text2, fontSize = 12.sp) }
+            }
+            when {
+                t == null -> Text("Esperando datos…", color = Text2)
+                !t.available -> Text(t.reason ?: "No disponible", color = Text2, fontSize = 14.sp)
+                t.models.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    t.models.take(3).forEach { (label, w) -> UsageRow(label, w, now, Modifier.weight(1f)) }
+                }
+                else -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    UsageRow("5 h", t.fiveHour ?: Window(null, null), now, Modifier.weight(1f))
+                    UsageRow("Semana", t.weekly ?: Window(null, null), now, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UsageRow(label: String, w: Window, now: Long, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(label, color = Text2, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            val main = w.usedPercent?.let { "${it.toInt()} %" } ?: w.tokens?.let { formatTokens(it) } ?: "—"
+            Text(main, color = Text1, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+        Text(
+            w.resetsAt?.takeIf { it > now }?.let { "reinicia en ${formatLeft(it - now)}" } ?: " ",
+            color = Text2, fontSize = 11.sp, maxLines = 1,
+        )
+        w.usedPercent?.let { pct ->
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
+                val c = when { pct >= 90 -> Bad; pct >= 70 -> Warn; else -> Ok }
+                Box(Modifier.fillMaxWidth((pct / 100.0).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(c))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaCard(modifier: Modifier) {
+    val media by PanelRepo.media.collectAsStateWithLifecycle()
+    val art by PanelRepo.art.collectAsStateWithLifecycle()
+    CardBox(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(96.dp).clip(RoundedCornerShape(12.dp)).background(Track)) {
+                art?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                val m = media
+                Text(m?.title?.ifBlank { null } ?: "Nada sonando", color = Text1, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(m?.artist ?: "", color = Text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RoundButton(Icons.Filled.SkipPrevious) { PanelRepo.command("prev") }
+                    RoundButton(if (m?.playing == true) Icons.Filled.Pause else Icons.Filled.PlayArrow, big = true) { PanelRepo.command("playpause") }
+                    RoundButton(Icons.Filled.SkipNext) { PanelRepo.command("next") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscordCard(modifier: Modifier) {
+    CardBox(modifier) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BigToggle("Silenciar", Icons.Filled.MicOff, Modifier.weight(1f)) { PanelRepo.command("discord-mute") }
+            BigToggle("Ensordecer", Icons.Filled.HeadsetOff, Modifier.weight(1f)) { PanelRepo.command("discord-deafen") }
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(icon: ImageVector, big: Boolean = false, onClick: () -> Unit) {
+    val s = if (big) 52.dp else 44.dp
+    Box(
+        Modifier.size(s).clip(CircleShape).background(if (big) Text1 else Track)
+            .combinedClickableCompat(onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = if (big) Bg else Text1) }
+}
+
+@Composable
+private fun BigToggle(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Track).combinedClickableCompat(onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, null, tint = Text1, modifier = Modifier.size(30.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Text1, fontSize = 14.sp)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit) = this.combinedClickable(onClick = onClick)
+
+private fun formatTokens(n: Long) = when {
+    n >= 1_000_000 -> String.format(Locale.US, "%.1fM tokens", n / 1e6)
+    n >= 1_000 -> String.format(Locale.US, "%.0fk tokens", n / 1e3)
+    else -> "$n tokens"
+}
+
+private fun formatLeft(ms: Long): String {
+    val m = ms / 60_000
+    val d = m / 1440; val h = (m % 1440) / 60; val mm = m % 60
+    return when { d > 0 -> "${d}d ${h}h"; h > 0 -> "${h}h ${mm}m"; else -> "${mm}m" }
+}
