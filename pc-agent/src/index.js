@@ -6,6 +6,7 @@ import { loadConfig } from './config.js';
 import { collectClaude } from './collectors/claude.js';
 import { collectCodex, stopCodex } from './collectors/codex.js';
 import { collectAntigravity } from './collectors/antigravity.js';
+import { collectDevices } from './collectors/devices.js';
 import { WinHelper } from './winhelper.js';
 import { DiscordRpc } from './discord.js';
 
@@ -13,12 +14,13 @@ const cfg = loadConfig();
 const once = process.argv.includes('--once');
 
 async function collectUsage() {
-  const [claude, codex, antigravity] = await Promise.all([
+  const [claude, codex, antigravity, devices] = await Promise.all([
     collectClaude(cfg).catch((e) => ({ available: false, reason: e.message })),
     collectCodex().catch((e) => ({ available: false, reason: e.message })),
     collectAntigravity().catch((e) => ({ available: false, reason: e.message })),
+    collectDevices(),
   ]);
-  return { claude, codex, antigravity, updatedAt: Date.now() };
+  return { claude, codex, antigravity, devices, updatedAt: Date.now() };
 }
 
 if (once) {

@@ -48,6 +48,7 @@ Los botones del móvil se ponen en rojo cuando estás silenciado o ensordecido, 
 - **Codex**: lo pregunta al propio Codex (`codex app-server`, `account/rateLimits/read`), que gestiona su login. Usa el `codex.exe` de la app de escritorio si está abierta o el `codex` del PATH. Si no hay ninguno, usa el último `rate_limits` de `~/.codex/sessions`.
 - **Antigravity**: `RetrieveUserQuotaSummary` de su servidor local, con el puerto y el token CSRF de `~/.gemini/antigravity/daemon/hub_*.json`. Cada grupo de modelos (Gemini, Claude/GPT…) tiene un límite de 5 h y otro semanal, cada uno con su % y su hora de reinicio. Con versiones antiguas usa la cuota por modelo de `GetUserStatus`. Solo funciona con Antigravity abierto.
 - **Reproductor**: controles multimedia de Windows (título, carátula, play/pausa/siguiente). Si Spotify está abierto se usa ese; si no, la sesión activa. El deslizador de volumen cambia el volumen de esa app en el mezclador de Windows, no el volumen general.
+- **Baterías** (arriba, junto a la hora): ratón y auriculares Logitech desde el websocket local de G HUB (`ws://127.0.0.1:9010`). Solo con G HUB abierto. Un rayo indica que está cargando; el color cambia a naranja por debajo del 30 % y a rojo por debajo del 15 %. Los teclados Keychron conectados con el receptor Keychron Link (2,4 GHz) no exponen su batería al PC de forma documentada, así que no aparecen.
 
 ## 2. Móvil
 

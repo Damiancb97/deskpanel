@@ -20,8 +20,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.HeadsetOff
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -51,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.deskpanel.Conn
+import dev.deskpanel.DeviceBattery
 import dev.deskpanel.PanelRepo
 import dev.deskpanel.QuotaGroup
 import dev.deskpanel.ToolUsage
@@ -99,6 +105,8 @@ fun Dashboard(onOpenSettings: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Text1, fontSize = 28.sp, fontWeight = FontWeight.Light)
+                Spacer(Modifier.width(28.dp))
+                usage?.devices?.forEach { BatteryChip(it) }
                 Spacer(Modifier.weight(1f))
                 val (dot, label) = when (conn) {
                     Conn.CONNECTED -> Ok to "PC conectado"
@@ -123,6 +131,27 @@ fun Dashboard(onOpenSettings: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Peripheral battery in the header: device icon + percentage, red when low, bolt when charging. */
+@Composable
+private fun BatteryChip(d: DeviceBattery) {
+    val icon = when (d.type) {
+        "mouse" -> Icons.Filled.Mouse
+        "headset" -> Icons.Filled.Headset
+        "keyboard" -> Icons.Filled.Keyboard
+        else -> Icons.Filled.BatteryFull
+    }
+    val color = when { d.charging -> Ok; d.percent <= 15 -> Bad; d.percent <= 30 -> Warn; else -> Text1 }
+    Row(
+        Modifier.padding(end = 10.dp).clip(RoundedCornerShape(12.dp)).background(Card).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, d.name, tint = Text2, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("${d.percent} %", color = color, fontSize = 14.sp)
+        if (d.charging) Icon(Icons.Filled.Bolt, "cargando", tint = Ok, modifier = Modifier.size(16.dp))
     }
 }
 

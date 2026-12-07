@@ -17,7 +17,24 @@ data class ToolUsage(
     val groups: List<QuotaGroup> = emptyList(),
 )
 
-data class Usage(val claude: ToolUsage, val codex: ToolUsage, val antigravity: ToolUsage, val updatedAt: Long)
+/** Battery of a wireless peripheral (type: mouse, headset, keyboard...). */
+data class DeviceBattery(val name: String, val type: String, val percent: Int, val charging: Boolean)
+
+data class Usage(
+    val claude: ToolUsage,
+    val codex: ToolUsage,
+    val antigravity: ToolUsage,
+    val updatedAt: Long,
+    val devices: List<DeviceBattery> = emptyList(),
+)
+
+private fun parseDevices(o: JSONObject?): List<DeviceBattery> {
+    val arr = o?.optJSONArray("devices") ?: return emptyList()
+    return (0 until arr.length()).map { i ->
+        val d = arr.getJSONObject(i)
+        DeviceBattery(d.optString("name"), d.optString("type"), d.optInt("percent"), d.optBoolean("charging"))
+    }
+}
 
 /** Discord voice state; null in PanelRepo means the PC uses keyboard shortcuts (no state). */
 data class DiscordState(val connected: Boolean, val mute: Boolean, val deaf: Boolean, val error: String?)
@@ -80,6 +97,7 @@ fun parseUsage(o: JSONObject) = Usage(
     codex = parseTool(o.optJSONObject("codex")),
     antigravity = parseTool(o.optJSONObject("antigravity")),
     updatedAt = o.optLong("updatedAt"),
+    devices = parseDevices(o.optJSONObject("devices")),
 )
 
 fun parseMedia(o: JSONObject?): Media? = o?.let {
