@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.deskpanel.Conn
 import dev.deskpanel.PanelRepo
+import dev.deskpanel.QuotaGroup
 import dev.deskpanel.ToolUsage
 import dev.deskpanel.Window
 import kotlinx.coroutines.delay
@@ -138,6 +139,9 @@ private fun ToolCard(name: String, t: ToolUsage?, now: Long, modifier: Modifier)
             when {
                 t == null -> Text("Esperando datos…", color = Text2)
                 !t.available -> Text(t.reason ?: "No disponible", color = Text2, fontSize = 14.sp)
+                t.groups.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    t.groups.take(2).forEach { GroupRow(it, now) }
+                }
                 t.models.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     t.models.take(3).forEach { (label, w) -> UsageRow(label, w, now, Modifier.weight(1f)) }
                 }
@@ -170,6 +174,38 @@ private fun UsageRow(label: String, w: Window, now: Long, modifier: Modifier = M
                 Box(Modifier.fillMaxWidth((pct / 100.0).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(c))
             }
         }
+    }
+}
+
+/** One model group (Antigravity): name, then 5 h and weekly side by side in a single compact line. */
+@Composable
+private fun GroupRow(g: QuotaGroup, now: Long) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(g.label, color = Text1, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(84.dp))
+        MiniWindow("5 h", g.fiveHour, now, Modifier.weight(1f))
+        Spacer(Modifier.width(14.dp))
+        MiniWindow("Semana", g.weekly, now, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MiniWindow(label: String, w: Window?, now: Long, modifier: Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            val reset = w?.resetsAt?.takeIf { it > now }?.let { " · ${formatResetShort(it, now)}" } ?: ""
+            Text("$label$reset", color = Text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(w?.usedPercent?.let { "${it.toInt()} %" } ?: "—", color = Text1, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.height(2.dp))
+        UsageBar(w?.usedPercent ?: 0.0, height = 5)
+    }
+}
+
+@Composable
+private fun UsageBar(pct: Double, height: Int = 6) {
+    Box(Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(3.dp)).background(Track)) {
+        val c = when { pct >= 90 -> Bad; pct >= 70 -> Warn; else -> Ok }
+        Box(Modifier.fillMaxWidth((pct / 100.0).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(c))
     }
 }
 
@@ -246,6 +282,13 @@ private fun formatReset(at: Long, now: Long): String {
     if (at - now < 24 * 3600_000L) return "a las $time"
     val day = SimpleDateFormat("EEE", Locale("es", "ES")).format(Date(at)).trimEnd('.')
     return "el $day $time"
+}
+
+/** "05:30" within 24 h, otherwise "sáb 23:30". */
+private fun formatResetShort(at: Long, now: Long): String {
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+    if (at - now < 24 * 3600_000L) return time
+    return "${SimpleDateFormat("EEE", Locale("es", "ES")).format(Date(at)).trimEnd('.')} $time"
 }
 
 private fun formatLeft(ms: Long): String {

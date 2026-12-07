@@ -4,6 +4,9 @@ import org.json.JSONObject
 
 data class Window(val usedPercent: Double?, val resetsAt: Long?, val tokens: Long? = null)
 
+/** A group of models sharing a 5-hour and a weekly limit (Antigravity). */
+data class QuotaGroup(val label: String, val fiveHour: Window?, val weekly: Window?)
+
 data class ToolUsage(
     val available: Boolean,
     val reason: String? = null,
@@ -11,6 +14,7 @@ data class ToolUsage(
     val fiveHour: Window? = null,
     val weekly: Window? = null,
     val models: List<Pair<String, Window>> = emptyList(),
+    val groups: List<QuotaGroup> = emptyList(),
 )
 
 data class Usage(val claude: ToolUsage, val codex: ToolUsage, val antigravity: ToolUsage, val updatedAt: Long)
@@ -40,7 +44,19 @@ private fun parseTool(o: JSONObject?): ToolUsage {
             models += m.optString("label") to Window(m.optNum("usedPercent"), m.optLongOrNull("resetsAt"))
         }
     }
+    val groups = mutableListOf<QuotaGroup>()
+    o.optJSONArray("groups")?.let { arr ->
+        for (i in 0 until arr.length()) {
+            val g = arr.getJSONObject(i)
+            groups += QuotaGroup(
+                g.optString("label"),
+                parseWindow(g.optJSONObject("fiveHour")),
+                parseWindow(g.optJSONObject("weekly")),
+            )
+        }
+    }
     return ToolUsage(
+        groups = groups,
         available = o.optBoolean("available"),
         reason = o.optStr("reason"),
         plan = o.optStr("plan"),

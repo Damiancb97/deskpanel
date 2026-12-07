@@ -1,4 +1,5 @@
-// Antigravity model quotas from its local language server (only while Antigravity is open).
+// Antigravity quotas (5-hour and weekly per model group) from its local language server
+// (only while Antigravity is open).
 // The server writes ~/.gemini/antigravity/daemon/hub_<port>.json with its pid, ports and CSRF token.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,7 +8,7 @@ import http from 'node:http';
 import https from 'node:https';
 
 const DAEMON_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'daemon');
-const RPC = '/exa.language_server_pb.LanguageServerService/GetUserStatus';
+const SVC = '/exa.language_server_pb.LanguageServerService/';
 
 function isAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
@@ -29,13 +30,13 @@ function findDaemon() {
   return null;
 }
 
-function call(d) {
+function call(d, method) {
   const body = JSON.stringify({ metadata: { ideName: 'antigravity', extensionName: 'antigravity', locale: 'en' } });
   const useHttp = Boolean(d.httpPort);
   const lib = useHttp ? http : https;
   return new Promise((resolve, reject) => {
     const req = lib.request({
-      host: '127.0.0.1', port: useHttp ? d.httpPort : d.httpsPort, path: RPC, method: 'POST', timeout: 4000,
+      host: '127.0.0.1', port: useHttp ? d.httpPort : d.httpsPort, path: SVC + method, method: 'POST', timeout: 4000,
       rejectUnauthorized: false, // self-signed localhost cert when using https
       headers: {
         'Content-Type': 'application/json',
@@ -81,16 +82,36 @@ function quotaPools(json) {
   }).sort((a, b) => a.label.localeCompare(b.label));
 }
 
+// "Gemini Models" -> "Gemini", "Claude and GPT models" -> "Claude/GPT"
+const groupLabel = (name) => String(name ?? 'Modelos').replace(/\s+models?$/i, '').replace(/\s+and\s+/gi, '/');
+
+// RetrieveUserQuotaSummary: per model group, a 5-hour and a weekly bucket.
+function quotaGroups(json) {
+  const groups = json.response?.groups ?? json.groups ?? [];
+  return groups.map((g) => {
+    const bucket = (win) => {
+      const b = (g.buckets ?? []).find((x) => x.window === win);
+      if (!b) return null;
+      return {
+        usedPercent: Math.round((1 - Number(b.remainingFraction ?? 1)) * 1000) / 10,
+        resetsAt: b.resetTime ? Date.parse(b.resetTime) : null,
+      };
+    };
+    return { label: groupLabel(g.displayName), fiveHour: bucket('5h'), weekly: bucket('weekly') };
+  });
+}
+
 export async function collectAntigravity() {
   const d = findDaemon();
   if (!d) return { available: false, reason: 'Antigravity no está abierto' };
   try {
-    const json = await call(d);
-    return {
-      available: true,
-      plan: json.userStatus?.planStatus?.planInfo?.planName ?? null,
-      models: quotaPools(json),
-    };
+    const status = await call(d, 'GetUserStatus');
+    const plan = status.userStatus?.planStatus?.planInfo?.planName ?? null;
+    try {
+      const groups = quotaGroups(await call(d, 'RetrieveUserQuotaSummary'));
+      if (groups.length) return { available: true, plan, groups };
+    } catch { /* older Antigravity: fall back to per-model quota */ }
+    return { available: true, plan, models: quotaPools(status) };
   } catch (e) {
     return { available: false, reason: `No se pudo leer la cuota de Antigravity (${e.message})` };
   }
