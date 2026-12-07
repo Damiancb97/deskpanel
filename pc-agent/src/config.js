@@ -12,8 +12,8 @@ const defaults = () => ({
   pollSeconds: { usage: 60, media: 2 },
   claude: {
     // Optional: ask Anthropic for the real plan % (uses your Claude Code login token).
-    // Undocumented endpoint, off by default. Local token estimates are always shown.
-    useOAuthUsage: false,
+    // Undocumented endpoint; the agent renews the login in ~/.claude/.credentials.json when it expires.
+    useOAuthUsage: true,
     // Optional token budgets to draw a bar from the local estimate (0 = no bar).
     fiveHourTokenBudget: 0,
     weeklyTokenBudget: 0,

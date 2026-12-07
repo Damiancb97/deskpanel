@@ -24,7 +24,7 @@ En el primer arranque se crea `pc-agent/config.json`:
 |---|---|
 | `port` / `token` | Puerto y contraseña que pide la app |
 | `discord.mute` / `discord.deafen` | Atajos que pulsa el agente. **Pon los mismos en Discord → Ajustes → Atajos de teclado** (Activar/desactivar silencio y ensordecer) |
-| `claude.useOAuthUsage` | `true` = pide a Anthropic el % real de tu plan con el login de Claude Code (endpoint no documentado). Si está en `false`, se muestran los tokens contados en los logs locales |
+| `claude.useOAuthUsage` | `true` (por defecto) = pide a Anthropic el % real de tu plan y la hora de reinicio con el login de Claude Code (endpoint no documentado). Si la sesión ha caducado, el agente la renueva y la guarda en `~/.claude/.credentials.json`, igual que Claude Code. Con `false` se muestran los tokens contados en los logs locales |
 | `claude.fiveHourTokenBudget` / `weeklyTokenBudget` | Opcional: tokens de referencia para dibujar una barra con la estimación local |
 
 Arranque automático y regla de firewall (en PowerShell como administrador):

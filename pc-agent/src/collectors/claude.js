@@ -79,21 +79,70 @@ function currentBlock(entries, now) {
   return { start, end: start + 5 * HOUR, entries: entries.filter((e) => e.t >= start) };
 }
 
-async function oauthUsage() {
-  const cred = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', '.credentials.json'), 'utf8'));
-  const res = await fetch('https://api.anthropic.com/api/oauth/usage', {
-    headers: { Authorization: `Bearer ${cred.claudeAiOauth.accessToken}`, 'anthropic-beta': 'oauth-2025-04-20' },
+const CRED_PATH = path.join(os.homedir(), '.claude', '.credentials.json');
+const CLIENT_ID = '9d1c250a-e61b-44d9-88ed-5944d1962f5e'; // Claude Code's public OAuth client
+const TOKEN_URLS = ['https://platform.claude.com/v1/oauth/token', 'https://console.anthropic.com/v1/oauth/token'];
+const USAGE_TTL = 120_000;
+let usageCache = { at: 0, value: null };
+
+const readCreds = () => JSON.parse(fs.readFileSync(CRED_PATH, 'utf8').replace(/^﻿/, ''));
+
+// Renews the Claude Code login the same way Claude Code does and writes it back to the same file,
+// so Claude Code keeps working with the new tokens. Always re-reads the file first: if Claude Code
+// already refreshed it, its token is used as-is.
+async function freshAccessToken({ force = false } = {}) {
+  const creds = readCreds();
+  const o = creds.claudeAiOauth;
+  if (!o?.refreshToken) throw new Error('sin sesión de Claude Code');
+  if (!force && o.expiresAt - Date.now() > 5 * 60_000) return o.accessToken;
+
+  let lastErr;
+  for (const url of TOKEN_URLS) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: o.refreshToken, client_id: CLIENT_ID }),
+      });
+      if (!res.ok) { lastErr = new Error(`renovar sesión HTTP ${res.status}`); continue; }
+      const t = await res.json();
+      // Re-read again right before writing, to keep any field Claude Code changed meanwhile.
+      const latest = readCreds();
+      latest.claudeAiOauth = {
+        ...latest.claudeAiOauth,
+        accessToken: t.access_token,
+        refreshToken: t.refresh_token ?? o.refreshToken,
+        expiresAt: Date.now() + (t.expires_in ?? 3600) * 1000,
+      };
+      const tmp = `${CRED_PATH}.deskpanel.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(latest));
+      fs.renameSync(tmp, CRED_PATH);
+      return t.access_token;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr;
+}
+
+async function fetchUsage(token) {
+  return fetch('https://api.anthropic.com/api/oauth/usage', {
+    headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' },
   });
-  if (!res.ok) throw new Error(`oauth usage HTTP ${res.status}`);
+}
+
+async function oauthUsage() {
+  if (usageCache.value && Date.now() - usageCache.at < USAGE_TTL) return usageCache.value;
+  let res = await fetchUsage(await freshAccessToken());
+  if (res.status === 401) res = await fetchUsage(await freshAccessToken({ force: true }));
+  if (!res.ok) throw new Error(`uso de Claude HTTP ${res.status}`);
   const j = await res.json();
   const win = (w) => (w ? { usedPercent: w.utilization, resetsAt: w.resets_at ? Date.parse(w.resets_at) : null } : null);
-  return { fiveHour: win(j.five_hour), weekly: win(j.seven_day) };
+  usageCache = { at: Date.now(), value: { fiveHour: win(j.five_hour), weekly: win(j.seven_day) } };
+  return usageCache.value;
 }
 
 function planType() {
   try {
-    return JSON.parse(fs.readFileSync(path.join(os.homedir(), '.claude', '.credentials.json'), 'utf8'))
-      .claudeAiOauth?.subscriptionType ?? null;
+    return readCreds().claudeAiOauth?.subscriptionType ?? null;
   } catch { return null; }
 }
 

@@ -124,15 +124,15 @@ fun Dashboard(onOpenSettings: () -> Unit) {
 
 @Composable
 private fun CardBox(modifier: Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(16.dp)) { content() }
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).padding(horizontal = 16.dp, vertical = 10.dp)) { content() }
 }
 
 @Composable
 private fun ToolCard(name: String, t: ToolUsage?, now: Long, modifier: Modifier) {
     CardBox(modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(name, color = Text1, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(name, color = Text1, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 t?.plan?.let { Text("  ${it.uppercase()}", color = Text2, fontSize = 12.sp) }
             }
             when {
@@ -159,12 +159,13 @@ private fun UsageRow(label: String, w: Window, now: Long, modifier: Modifier = M
             Text(main, color = Text1, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         }
         Text(
-            w.resetsAt?.takeIf { it > now }?.let { "reinicia en ${formatLeft(it - now)}" } ?: " ",
-            color = Text2, fontSize = 11.sp, maxLines = 1,
+            w.resetsAt?.takeIf { it > now }?.let { "se reinicia ${formatReset(it, now)} (en ${formatLeft(it - now)})" }
+                ?: if (w.usedPercent == 0.0) "sin uso reciente" else " ",
+            color = Text2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         w.usedPercent?.let { pct ->
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
+            Spacer(Modifier.height(3.dp))
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(Track)) {
                 val c = when { pct >= 90 -> Bad; pct >= 70 -> Warn; else -> Ok }
                 Box(Modifier.fillMaxWidth((pct / 100.0).coerceIn(0.0, 1.0).toFloat()).fillMaxHeight().background(c))
             }
@@ -237,6 +238,14 @@ private fun formatTokens(n: Long) = when {
     n >= 1_000_000 -> String.format(Locale.US, "%.1fM tokens", n / 1e6)
     n >= 1_000 -> String.format(Locale.US, "%.0fk tokens", n / 1e3)
     else -> "$n tokens"
+}
+
+/** "a las 15:30" if it is within the next 24 h, otherwise "el lun 09:00". */
+private fun formatReset(at: Long, now: Long): String {
+    val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
+    if (at - now < 24 * 3600_000L) return "a las $time"
+    val day = SimpleDateFormat("EEE", Locale("es", "ES")).format(Date(at)).trimEnd('.')
+    return "el $day $time"
 }
 
 private fun formatLeft(ms: Long): String {
