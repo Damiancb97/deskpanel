@@ -34,9 +34,9 @@ Arranque automático y regla de firewall (en PowerShell como administrador):
 ```
 
 ### De dónde salen los datos
-- **Claude**: `~/.claude/projects/**/*.jsonl` (tokens de la ventana de 5 h y de los últimos 7 días).
-- **Codex**: último `rate_limits` en `~/.codex/sessions` (porcentaje real de las ventanas de 5 h y semanal).
-- **Antigravity**: su servidor local (`GetUserStatus`). Solo funciona con Antigravity abierto.
+- **Claude**: % real de las ventanas de 5 h y semanal desde el servicio de uso de Anthropic, con el login de Claude Code (si `useOAuthUsage` está desactivado, tokens contados en `~/.claude/projects/**/*.jsonl`).
+- **Codex**: lo pregunta al propio Codex (`codex app-server`, `account/rateLimits/read`), que gestiona su login. Usa el `codex.exe` de la app de escritorio si está abierta o el `codex` del PATH. Si no hay ninguno, usa el último `rate_limits` de `~/.codex/sessions`.
+- **Antigravity**: `GetUserStatus` de su servidor local, con el puerto y el token CSRF de `~/.gemini/antigravity/daemon/hub_*.json`. Los modelos comparten cuota por grupo (Gemini, Claude…), así que se muestra un % por grupo con su hora de reinicio. Solo funciona con Antigravity abierto.
 - **Reproductor**: controles multimedia de Windows. Si Spotify está abierto se usa ese; si no, la sesión activa.
 
 ## 2. Móvil

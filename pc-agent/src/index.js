@@ -4,7 +4,7 @@ import { WebSocketServer } from 'ws';
 import { Bonjour } from 'bonjour-service';
 import { loadConfig } from './config.js';
 import { collectClaude } from './collectors/claude.js';
-import { collectCodex } from './collectors/codex.js';
+import { collectCodex, stopCodex } from './collectors/codex.js';
 import { collectAntigravity } from './collectors/antigravity.js';
 import { WinHelper } from './winhelper.js';
 
@@ -120,6 +120,7 @@ bonjour.publish({ name: `deskpanel-${os.hostname()}`, type: 'deskpanel', port: c
 const shutdown = () => {
   broadcast({ type: 'bye' }); // tells the phone the PC is going away -> screen off sooner
   bonjour.unpublishAll(() => bonjour.destroy());
+  stopCodex();
   helper.stop();
   setTimeout(() => process.exit(0), 300);
 };
