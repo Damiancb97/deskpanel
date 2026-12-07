@@ -26,7 +26,10 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -229,8 +232,52 @@ private fun MediaCard(modifier: Modifier) {
                     RoundButton(if (m?.playing == true) Icons.Filled.Pause else Icons.Filled.PlayArrow, big = true) { PanelRepo.command("playpause") }
                     RoundButton(Icons.Filled.SkipNext) { PanelRepo.command("next") }
                 }
+                m?.volume?.let { VolumeSlider(it) }
             }
         }
+    }
+}
+
+/**
+ * Volume of the playing app (Windows mixer). While dragging, the slider shows the local value and
+ * sends it (throttled); afterwards it follows the PC again once the PC reports the new level.
+ */
+@Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+private fun VolumeSlider(remote: Double) {
+    var local by remember { mutableStateOf<Float?>(null) }
+    var lastSentAt by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(remote) {
+        val l = local
+        if (l != null && kotlin.math.abs(l - remote) < 0.02) local = null
+    }
+    LaunchedEffect(local) {
+        if (local != null) { delay(3000); local = null } // give up waiting for the PC to confirm
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+        Icon(Icons.Filled.VolumeUp, null, tint = Text2, modifier = Modifier.size(20.dp))
+        Slider(
+            value = local ?: remote.toFloat(),
+            onValueChange = { v ->
+                local = v
+                val now = System.currentTimeMillis()
+                if (now - lastSentAt > 120) { lastSentAt = now; PanelRepo.command("volume", v.toDouble()) }
+            },
+            onValueChangeFinished = { local?.let { PanelRepo.command("volume", it.toDouble()) } },
+            colors = SliderDefaults.colors(thumbColor = Text1, activeTrackColor = Ok, inactiveTrackColor = Track),
+            thumb = { Box(Modifier.size(18.dp).clip(CircleShape).background(Text1)) },
+            track = { s ->
+                SliderDefaults.Track(
+                    sliderState = s,
+                    modifier = Modifier.height(6.dp),
+                    colors = SliderDefaults.colors(activeTrackColor = Ok, inactiveTrackColor = Track),
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 0.dp,
+                )
+            },
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+        )
+        Text("${((local ?: remote.toFloat()) * 100).toInt()} %", color = Text2, fontSize = 12.sp, modifier = Modifier.width(40.dp))
     }
 }
 

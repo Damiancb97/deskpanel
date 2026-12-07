@@ -83,6 +83,13 @@ wss.on('connection', (ws, req) => {
       }
       return;
     }
+    if (msg.cmd === 'volume') {
+      const v = Math.min(1, Math.max(0, Number(msg.value)));
+      if (Number.isNaN(v)) return;
+      const r = await helper.send(`setvolume ${v.toFixed(3)}`).catch((e) => ({ ok: false, error: e.message }));
+      ws.send(JSON.stringify({ type: 'ack', cmd: msg.cmd, ...r }));
+      return;
+    }
     const map = {
       playpause: 'playpause',
       next: 'next',
@@ -117,9 +124,9 @@ async function pollMedia() {
   if (!r?.ok) return;
   state.media = r.media;
   const m = r.media ? { ...r.media } : null;
-  // Only resend album art when the track changes.
-  if (m && m.artKey === lastArtKey) delete m.art;
-  lastArtKey = m?.artKey ?? null;
+  // Send the album art once per track, as soon as it is available (it can arrive a bit late).
+  if (m?.art && m.artKey !== lastArtKey) lastArtKey = m.artKey;
+  else if (m) delete m.art;
   broadcast({ type: 'media', media: m });
 }
 

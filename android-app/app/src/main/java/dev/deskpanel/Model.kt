@@ -32,6 +32,8 @@ data class Media(
     val artist: String,
     val playing: Boolean,
     val artKey: String?,
+    /** App volume 0..1 in the Windows mixer, null when the app has no audio session. */
+    val volume: Double?,
 )
 
 private fun JSONObject.optNum(key: String): Double? = if (has(key) && !isNull(key)) optDouble(key) else null
@@ -87,5 +89,6 @@ fun parseMedia(o: JSONObject?): Media? = o?.let {
         artist = it.optString("artist"),
         playing = it.optBoolean("playing"),
         artKey = it.optStr("artKey"),
+        volume = it.optNum("volume"),
     )
 }

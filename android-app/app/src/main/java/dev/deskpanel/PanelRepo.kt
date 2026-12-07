@@ -19,8 +19,9 @@ object PanelRepo {
     /** Set by the service; the UI calls it to send commands to the PC. */
     @Volatile var sender: ((String) -> Unit)? = null
 
-    fun command(cmd: String) {
-        sender?.invoke("""{"type":"cmd","cmd":"$cmd"}""")
+    fun command(cmd: String, value: Double? = null) {
+        val extra = value?.let { ",\"value\":${"%.3f".format(java.util.Locale.US, it)}" } ?: ""
+        sender?.invoke("""{"type":"cmd","cmd":"$cmd"$extra}""")
     }
 
     val connState: StateFlow<Conn> get() = conn
