@@ -77,3 +77,7 @@ Para volver a la configuración, mantén pulsado el reloj.
 - Mientras el WebSocket está conectado, la app mantiene la pantalla encendida.
 - Si el PC desaparece (apagado o suspendido), la app lo detecta con un ping cada 10 s y apaga la pantalla pasado el tiempo configurado (30 s por defecto, 5 s si el agente se cierra con un aviso).
 - La app sigue intentando reconectar. Mientras el móvil carga, Android no lo pone en modo Doze. Cuando el PC vuelve, enciende la pantalla y muestra el panel.
+
+## Licencia
+
+[MIT](LICENSE)
