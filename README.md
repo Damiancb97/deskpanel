@@ -25,7 +25,7 @@ En el primer arranque se crea `pc-agent/config.json`:
 | `port` / `token` | Puerto y contraseña que pide la app |
 | `discord.clientId` / `discord.clientSecret` | Tu aplicación de Discord para controlar silencio/ensordecer por RPC y ver el estado real (ver abajo) |
 | `discord.mute` / `discord.deafen` | Solo si no hay aplicación de Discord: atajos que pulsa el agente. Pon los mismos en Discord → Ajustes → Atajos de teclado |
-| `claude.useOAuthUsage` | `true` (por defecto) = pide a Anthropic el % real de tu plan y la hora de reinicio con el login de Claude Code (endpoint no documentado). Si la sesión ha caducado, el agente la renueva y la guarda en `~/.claude/.credentials.json`, igual que Claude Code. Con `false` se muestran los tokens contados en los logs locales |
+| `claude.useOAuthUsage` | `false` (por defecto) = muestra los tokens contados en los logs locales, sin usar tu login. `true` = pide a Anthropic el % real de tu plan y la hora de reinicio con el login de Claude Code (ver el aviso de abajo) |
 | `claude.fiveHourTokenBudget` / `weeklyTokenBudget` | Opcional: tokens de referencia para dibujar una barra con la estimación local |
 
 Arranque automático y regla de firewall (en PowerShell como administrador):
@@ -43,8 +43,16 @@ Arranque automático y regla de firewall (en PowerShell como administrador):
 
 Los botones del móvil se ponen en rojo cuando estás silenciado o ensordecido, también si lo cambias desde el PC.
 
+### % real de Claude (opcional)
+
+Con `claude.useOAuthUsage: true` el agente lee el login de Claude Code de `~/.claude/.credentials.json` y consulta con él un endpoint **no documentado** de Anthropic. Si el token de acceso ha caducado, lo renueva y lo guarda en ese mismo archivo. El login solo se envía a Anthropic.
+
+> **Aviso:** según las [normas de Anthropic](https://code.claude.com/docs/en/legal-and-compliance), ese login está pensado para Claude Code y sus propias aplicaciones, y pueden tomar medidas sin previo aviso. Por eso viene desactivado: actívalo solo si lo has leído y asumes el riesgo. DeskPanel no está afiliado a Anthropic.
+
+La sesión tiene una fecha límite que las renovaciones no alargan. Si el panel vuelve a mostrar tokens en vez del %, inicia sesión otra vez con `claude auth login`.
+
 ### De dónde salen los datos
-- **Claude**: % real de las ventanas de 5 h y semanal desde el servicio de uso de Anthropic, con el login de Claude Code (si `useOAuthUsage` está desactivado, tokens contados en `~/.claude/projects/**/*.jsonl`).
+- **Claude**: tokens contados en `~/.claude/projects/**/*.jsonl`. Con `useOAuthUsage` activado, % real de las ventanas de 5 h y semanal desde el servicio de uso de Anthropic, con el login de Claude Code.
 - **Codex**: lo pregunta al propio Codex (`codex app-server`, `account/rateLimits/read`), que gestiona su login. Usa el `codex.exe` de la app de escritorio si está abierta o el `codex` del PATH. Si no hay ninguno, usa el último `rate_limits` de `~/.codex/sessions`.
 - **Antigravity**: `RetrieveUserQuotaSummary` de su servidor local, con el puerto y el token CSRF de `~/.gemini/antigravity/daemon/hub_*.json`. Cada grupo de modelos (Gemini, Claude/GPT…) tiene un límite de 5 h y otro semanal, cada uno con su % y su hora de reinicio. Con versiones antiguas usa la cuota por modelo de `GetUserStatus`. Solo funciona con Antigravity abierto.
 - **Reproductor**: controles multimedia de Windows (título, carátula, play/pausa/siguiente). Si Spotify está abierto se usa ese; si no, la sesión activa. El deslizador de volumen cambia el volumen de esa app en el mezclador de Windows, no el volumen general.
@@ -52,7 +60,7 @@ Los botones del móvil se ponen en rojo cuando estás silenciado o ensordecido, 
 
 ## 2. Móvil
 
-1. Instala Android Studio, abre `android-app/` y deja que sincronice Gradle.
+1. Instala Android Studio, abre `android-app/` y deja que sincronice Gradle. Para compilar desde la terminal necesitas un JDK 17 o 21 en `JAVA_HOME` o en el PATH.
 2. En el móvil activa *Opciones de desarrollador → Depuración inalámbrica* y vincúlalo desde Android Studio (*Pair devices using Wi-Fi*).
 3. Ejecuta la app. En la pantalla de configuración pon la IP, el puerto y el token, y activa los tres permisos:
    - **Administrador del dispositivo**: apagar la pantalla.

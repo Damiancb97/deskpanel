@@ -11,9 +11,10 @@ const defaults = () => ({
   token: crypto.randomBytes(16).toString('hex'),
   pollSeconds: { usage: 60, media: 2 },
   claude: {
-    // Optional: ask Anthropic for the real plan % (uses your Claude Code login token).
+    // Opt-in: ask Anthropic for the real plan % (uses your Claude Code login token).
     // Undocumented endpoint; the agent renews the login in ~/.claude/.credentials.json when it expires.
-    useOAuthUsage: true,
+    // Anthropic reserves that login for Claude Code and its own apps: see the README before enabling it.
+    useOAuthUsage: false,
     // Optional token budgets to draw a bar from the local estimate (0 = no bar).
     fiveHourTokenBudget: 0,
     weeklyTokenBudget: 0,
